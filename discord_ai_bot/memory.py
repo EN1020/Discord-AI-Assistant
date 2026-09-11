@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import DefaultDict, Iterable, Literal, NamedTuple
+from typing import Literal, NamedTuple
 
 Role = Literal["user", "assistant"]
 
@@ -25,7 +26,7 @@ class MemoryMessage:
 class ConversationMemory:
     def __init__(self, max_messages: int = 16):
         self.max_messages = max(2, max_messages)
-        self._items: DefaultDict[ConversationKey, list[MemoryMessage]] = defaultdict(list)
+        self._items: defaultdict[ConversationKey, list[MemoryMessage]] = defaultdict(list)
 
     def add(self, key: ConversationKey, role: Role, content: str) -> None:
         if not content.strip():

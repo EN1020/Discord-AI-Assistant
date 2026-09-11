@@ -6,6 +6,7 @@ import logging
 import discord
 from discord import app_commands
 
+from discord_ai_bot.agent import Agent, AgentError, AgentResult
 from discord_ai_bot.config import load_settings
 from discord_ai_bot.discord_utils import (
     append_sources,
@@ -33,6 +34,9 @@ tree = app_commands.CommandTree(client)
 memory = ConversationMemory(max_messages=settings.memory_messages)
 responder = OpenAIResponder(settings)
 rag = RAG(settings)
+# agent 會自己決定要查本地知識庫、上網、還是兩個都查。
+# 舊的 responder 保留給 /web(強制上網)與 /summarize 使用。
+agent = Agent(settings, rag)
 startup_checked = False
 
 
@@ -49,10 +53,10 @@ async def on_ready() -> None:
         logger.exception("Slash commands sync failed")
 
 
-@tree.command(name="ask", description="向 AI 詢問問題，可自動使用網路搜尋")
+@tree.command(name="ask", description="向 AI 詢問問題，它會自行決定要查知識庫或網路")
 @app_commands.describe(question="你的問題")
 async def ask(interaction: discord.Interaction, question: str) -> None:
-    await _answer_with_openai(interaction, question, force_web=False)
+    await _answer_with_agent(interaction, question)
 
 
 @tree.command(name="web", description="強制使用網路搜尋回答最新資訊")
@@ -169,16 +173,61 @@ async def on_message(message: discord.Message) -> None:
         key = message_key(message)
         history = memory.snapshot(key)
         try:
-            result = await responder.answer(question, history=history, force_web=False)
-        except OpenAIServiceError:
-            logger.exception("Message answer failed")
+            result = await agent.run(question, history=history)
+        except AgentError:
+            logger.exception("Agent run failed")
             await message.reply("我剛剛連 OpenAI 時失敗了，請稍後再試。")
             return
 
-        answer = append_sources(result.text, result.sources)
+        answer = _format_agent_answer(result)
         memory.add_user(key, question)
         memory.add_assistant(key, answer)
         await _send_message_text(message, answer)
+
+
+def _format_agent_answer(result: AgentResult) -> str:
+    """把 agent 的回答加上「它做了什麼」的footer。
+
+    顯示工具呼叫紀錄不只是好看 —— 使用者看得到 agent 的決策過程,
+    才能判斷這個答案是根據本地資料還是網路資料而來。
+    """
+    answer = append_sources(result.text, result.sources)
+    if not result.tool_calls:
+        return answer
+
+    # 保留呼叫順序但去除重複,讓 footer 精簡
+    seen: list[str] = []
+    for name in result.tool_calls:
+        if name not in seen:
+            seen.append(name)
+
+    labels = {
+        "search_local_docs": "📚 本地知識庫",
+        "web_search": "🌐 網路搜尋",
+    }
+    used = "、".join(labels.get(name, name) for name in seen)
+    return f"{answer}\n\n-# 使用了:{used}"
+
+
+async def _answer_with_agent(
+    interaction: discord.Interaction,
+    question: str,
+) -> None:
+    await interaction.response.defer(thinking=True)
+    key = interaction_key(interaction)
+    history = memory.snapshot(key)
+
+    try:
+        result = await agent.run(question, history=history)
+    except AgentError:
+        logger.exception("Agent run failed")
+        await interaction.followup.send("我剛剛連 OpenAI 時失敗了，請稍後再試。")
+        return
+
+    answer = _format_agent_answer(result)
+    memory.add_user(key, question)
+    memory.add_assistant(key, answer)
+    await _send_interaction_text(interaction, answer)
 
 
 async def _answer_with_openai(

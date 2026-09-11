@@ -1,6 +1,6 @@
 # Discord AI Assistant
 
-OpenAI-powered Discord bot with persistent per-user context, local RAG over files in `docs/`, and optional web search for current information.
+OpenAI-powered Discord **agent** with persistent per-user context, local RAG over files in `docs/`, and web search — the model decides for itself which sources a question needs.
 
 ![Demo](assets/demo.gif)
 ![Architecture](assets/architecture.png)
@@ -8,15 +8,73 @@ OpenAI-powered Discord bot with persistent per-user context, local RAG over file
 ## Project Highlights
 
 - Built a Discord AI assistant that supports slash commands, mentions, DMs, local document RAG, and web-grounded answers.
+- **Implemented an agent loop so the model routes its own retrieval** — it decides whether a question needs the local knowledge base, live web search, both, or neither, instead of the user picking a slash command.
 - Implemented scoped conversation memory per `(server, channel, user)` so follow-up questions preserve context without mixing users.
-- Added OpenAI Responses API integration with optional web search to reduce stale or unsupported answers.
 - Built a lightweight NumPy vector retrieval pipeline for TXT, PDF, JSON, JSONL, and CSV knowledge files.
 - Containerized the bot with Docker Compose and deployed it to a Google Cloud Free Tier VM for 24/7 operation.
 - Added CI, unit tests, Docker deployment scripts, and cloud deployment documentation.
 
+## The Agent Loop
+
+Originally the user chose the retrieval strategy by picking a command: `/rag` searched
+local documents, `/web` searched the internet. The routing decision lived with the human,
+and the program just followed a fixed path.
+
+`/ask` and mentions now run an agent loop instead. The model is given two tools and
+decides what to do with them:
+
+```
+使用者:「Arena Breakout 的保險機制怎麼運作?最近改版有動到嗎?」
+   → search_local_docs("保險機制怎麼運作")   # 遊戲機制 → 本地 FAQ
+   → web_search("Arena Breakout 最新改版")    # 時效性 → 網路
+   → 整合兩邊資料後回答
+```
+
+A single question can now span both sources, which the old command-based routing could
+not express. The loop itself is small — the substance is in what surrounds it:
+
+```python
+for iteration in range(1, max_iterations + 1):
+    response = client.responses.create(input=input_items, tools=tools, tool_choice="auto")
+    calls = [item for item in response.output if item.type == "function_call"]
+
+    if not calls:
+        return ...                                    # 模型認為資訊夠了 → 結束
+
+    input_items.extend(to_plain_data(i) for i in response.output)
+    for call in calls:
+        output = await toolbox.execute(call.name, json.loads(call.arguments))
+        input_items.append({
+            "type": "function_call_output",
+            "call_id": call.call_id,                  # 配對用,可能有多個平行呼叫
+            "output": output,
+        })
+```
+
+**How many times the model is called, and when to stop, is decided by the model rather
+than hard-coded** — that property is what separates an agent from a normal LLM application.
+
+Design decisions worth noting:
+
+- **Not everything should be a tool.** Summarising the conversation was rejected as a tool
+  because the history is already in context — the model can do it unaided, and a redundant
+  tool is prompt overhead plus one more thing to misuse.
+- **Destructive actions stay as commands.** `memory.clear()` has no undo, so it remains
+  `/forget`. A probabilistic judgement should not be able to wipe a user's history because
+  it misread "you don't need to remember that".
+- **Tool errors are returned as results, not raised.** A failed lookup comes back as text
+  the model can read ("查不到,可以改用網路搜尋"), so it recovers instead of the
+  conversation dying.
+- **Relevance scores are passed through to the model**, so it can hedge on weak matches
+  rather than stating them as fact.
+- **`AGENT_MAX_ITERATIONS` is a cost guardrail** against a model that keeps searching.
+
+`/rag` and `/web` are deliberately kept so the old fixed routing and the new agent routing
+can be compared side by side.
+
 ## Features
 
-- `/ask`: conversational AI with recent context memory.
+- `/ask`: the agent decides whether to use local docs, web search, both, or neither.
 - `/web`: forces OpenAI web search for fresh facts and source-backed answers.
 - `/rag`: answers from your local `docs/` knowledge base.
 - `/sources`: shows the most relevant local RAG sources for a query.
@@ -33,10 +91,12 @@ OpenAI-powered Discord bot with persistent per-user context, local RAG over file
 ├── rag_index.py            # RAG index build entrypoint
 ├── rag_module.py           # Backward-compatible RAG import wrapper
 ├── discord_ai_bot/
+│   ├── agent.py            # Agent loop: model-driven tool routing
+│   ├── agent_tools.py      # Tool schemas and implementations
 │   ├── config.py           # Environment settings
 │   ├── indexing.py         # Document loading, chunking, embedding
 │   ├── memory.py           # Per-user conversation memory
-│   ├── openai_service.py   # OpenAI Responses API and web search
+│   ├── openai_service.py   # Single-shot Responses API path (/web, /summarize)
 │   ├── rag.py              # Local vector retrieval and grounded answers
 │   └── discord_utils.py    # Discord formatting helpers
 ├── docs/                   # TXT, PDF, JSON, JSONL, CSV knowledge files
@@ -78,13 +138,21 @@ USER_LOCATION_TIMEZONE=Asia/Taipei
 RAG_INDEX_DIR=./rag_store
 DOCS_DIR=./docs
 SYSTEM_PROMPT=You are a helpful assistant.
+
+AGENT_MAX_ITERATIONS=8
 ```
 
-`WEB_SEARCH_MODE` can be:
+`AGENT_MAX_ITERATIONS` caps how many times the agent loop may call the model for a single
+question. It is a cost guardrail: without it, a model that keeps requesting tools would
+run up API charges indefinitely.
 
-- `auto`: `/ask` gives the model access to web search and lets it decide when needed.
-- `always`: all `/ask` answers can use web search.
+`WEB_SEARCH_MODE` applies to the legacy single-shot path (`/web`, `/summarize`):
+
+- `auto`: the model is given web search and decides when it is needed.
+- `always`: answers on that path can always use web search.
 - `off`: disables web search except `/web`, which still forces it.
+
+The agent path (`/ask`, mentions, DMs) always offers both tools and lets the model choose.
 
 Optional web filters:
 
@@ -143,20 +211,17 @@ This project now keeps a short memory per `(server, channel, user)`, so one user
 
 ## Testing
 
-Offline checks:
-
-```powershell
-python -m py_compile bot.py rag_index.py rag_module.py discord_ai_bot\*.py
-python -m unittest discover -s tests
-```
-
-Optional developer tools:
-
 ```powershell
 pip install -r requirements-dev.txt
 pytest -q
 ruff check .
 ```
+
+The agent tests use a stub OpenAI client, so the suite runs offline and costs nothing.
+They cover the loop's control flow — when it continues, when it stops, `call_id` pairing,
+parallel tool calls, the iteration cap, and that malformed tool arguments come back as a
+result the model can recover from rather than an exception that kills the conversation.
+Model answer *quality* is probabilistic and deliberately not asserted on.
 
 GitHub Actions is configured in `.github/workflows/ci.yml` to run ruff, compile checks, and tests on push and pull requests.
 

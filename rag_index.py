@@ -5,6 +5,5 @@ import asyncio
 
 from discord_ai_bot.indexing import main
 
-
 if __name__ == "__main__":
     asyncio.run(main())
