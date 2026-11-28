@@ -1,0 +1,5 @@
+{"id":"general-chat","question":"用一句繁體中文打招呼。","expected_tools":[],"checks":["direct_answer"]}
+{"id":"game-mechanic","question":"Arena Breakout 的保險機制怎麼運作？","expected_tools":["search_local_docs"],"checks":["local_source_used"]}
+{"id":"latest-patch","question":"Arena Breakout 今天最新版本更新了什麼？","expected_tools":["web_search"],"checks":["web_source_cited"]}
+{"id":"mechanic-and-patch","question":"保險機制怎麼運作？最近改版有調整嗎？","expected_tools":["search_local_docs","web_search"],"checks":["both_sources_used"]}
+{"id":"missing-local-data","question":"本地 FAQ 有沒有記錄一個虛構的 2099 年活動？","expected_tools":["search_local_docs"],"checks":["missing_data_is_not_invented"]}

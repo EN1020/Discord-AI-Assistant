@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from discord_ai_bot.agent import Agent
+from discord_ai_bot.agent import Agent, AgentError, TransientAgentError
 from discord_ai_bot.agent_tools import AgentToolbox
 from discord_ai_bot.config import Settings
 
@@ -50,6 +50,8 @@ def make_settings(**overrides) -> Settings:
         embed_batch_size=64,
         auto_build_rag_on_start=False,
         agent_max_iterations=8,
+        agent_retry_attempts=3,
+        agent_state_dir=Path("./agent_state"),
     )
     base.update(overrides)
     return Settings(**base)
@@ -258,6 +260,115 @@ class TestAgentLoop:
         }
         assert "search_local_docs" in tool_names
         assert "web_search" in tool_names
+
+    @pytest.mark.asyncio
+    async def test_records_server_side_web_search_tool_call(self) -> None:
+        response = SimpleNamespace(
+            output=[SimpleNamespace(type="web_search_call")],
+            output_text="根據最新搜尋結果回答。",
+        )
+        agent = Agent(make_settings(), FakeRAG(), client=FakeOpenAI([response]))
+
+        result = await agent.run("最新消息")
+
+        assert result.tool_calls == ["web_search"]
+
+    @pytest.mark.asyncio
+    async def test_retries_only_transient_model_failures(self) -> None:
+        agent = Agent(make_settings(), FakeRAG(), client=FakeOpenAI([text_response("好了")]))
+        original = agent._create_response
+        attempts = 0
+
+        async def fail_once(input_items):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                raise TransientAgentError("temporary timeout")
+            return await original(input_items)
+
+        agent._create_response = fail_once
+        result = await agent.run("問題")
+
+        assert result.text == "好了"
+        assert result.iterations == 1
+        assert attempts == 2
+
+    @pytest.mark.asyncio
+    async def test_does_not_retry_permanent_model_failures(self) -> None:
+        agent = Agent(make_settings(), FakeRAG(), client=FakeOpenAI([]))
+        attempts = 0
+
+        async def fail_permanently(input_items):
+            nonlocal attempts
+            attempts += 1
+            raise AgentError("invalid API request")
+
+        agent._create_response = fail_permanently
+        with pytest.raises(AgentError):
+            await agent.run("問題")
+        assert attempts == 1
+
+    @pytest.mark.asyncio
+    async def test_stops_after_configured_transient_retry_limit(self) -> None:
+        agent = Agent(
+            make_settings(agent_retry_attempts=2),
+            FakeRAG(),
+            client=FakeOpenAI([]),
+        )
+        attempts = 0
+
+        async def always_fails(input_items):
+            nonlocal attempts
+            attempts += 1
+            raise TransientAgentError("temporary outage")
+
+        agent._create_response = always_fails
+        with pytest.raises(TransientAgentError):
+            await agent.run("問題")
+        assert attempts == 2
+
+    @pytest.mark.asyncio
+    async def test_checkpoint_stores_completed_agent_state(self) -> None:
+        from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+
+        async with AsyncSqliteSaver.from_conn_string(":memory:") as checkpointer:
+            agent = Agent(make_settings(), FakeRAG(), client=FakeOpenAI([text_response("完成")]))
+            agent.set_checkpointer(checkpointer)
+            thread_id = "offline-agent-checkpoint"
+
+            result = await agent.run("問題", thread_id=thread_id)
+            snapshot = await agent.graph.aget_state(
+                {"configurable": {"thread_id": thread_id}}
+            )
+
+        assert result.text == "完成"
+        assert snapshot.values["answer"] == "完成"
+        assert snapshot.next == ()
+
+    @pytest.mark.asyncio
+    async def test_checkpoint_serializes_tool_call_state(self) -> None:
+        from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+
+        client = FakeOpenAI(
+            [
+                SimpleNamespace(
+                    output=[function_call("search_local_docs", '{"query":"x"}', "c1")],
+                    output_text="",
+                ),
+                text_response("查完了"),
+            ]
+        )
+        async with AsyncSqliteSaver.from_conn_string(":memory:") as checkpointer:
+            agent = Agent(make_settings(), FakeRAG(contexts=[context()]), client=client)
+            agent.set_checkpointer(checkpointer)
+            result = await agent.run("問題", thread_id="checkpoint-tool-call")
+            snapshot = await agent.graph.aget_state(
+                {"configurable": {"thread_id": "checkpoint-tool-call"}}
+            )
+
+        assert result.text == "查完了"
+        assert result.tool_calls == ["search_local_docs"]
+        assert snapshot.values["input_items"][-1]["call_id"] == "c1"
 
 
 # ======================================================================

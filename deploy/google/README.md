@@ -92,6 +92,15 @@ Then rerun:
 ./deploy_bot.sh
 ```
 
+The deployment script also creates `agent_state/`. It contains conversation memory, LangGraph
+checkpoints, and pending approval records; it is mounted as a persistent local directory and is
+not part of the container image. Back it up before changing or deleting the VM. The local SQLite
+checkpoint store is for a single bot instance; use a shared database for multiple replicas.
+
+The `/announce` command is restricted to users with Manage Server. The bot needs permission to
+view and send messages in the target channel and read message history to restore pending approval
+buttons after a restart.
+
 ## Check status
 
 ```bash

@@ -8,10 +8,13 @@ its own retrieval rather than the user picking a command.
 
 ## Chinese resume version
 
-**Discord AI Agent | Python, Discord.py, OpenAI API, Tool Use, RAG, Docker, Google Cloud**
+**Discord AI Agent | Python, Discord.py, OpenAI API, LangGraph, Tool Use, RAG, Docker, Google Cloud**
 
 - 開發可在 Discord 內使用的 AI 助理，支援 slash commands、mention、DM、對話上下文記憶、本地知識庫 RAG 與即時網路搜尋回答。
-- 實作 agent loop（依模型是否回傳 `function_call` 驅動的「模型決策 → 工具執行 → 結果回饋」循環），將原本由使用者以 `/rag`、`/web` 指令決定的檢索路徑，改由模型自行判斷該查本地知識庫、網路、兩者皆查或都不查；使單一問題能跨越兩種來源，這是原本固定路由無法表達的。
+- 實作 LangGraph workflow（以 `agent`、`tools` 節點和條件路由表達「模型決策 → 工具執行 → 結果回饋」循環），將原本由使用者以 `/rag`、`/web` 指令決定的檢索路徑，改由模型自行判斷該查本地知識庫、網路、兩者皆查或都不查；使單一問題能跨越兩種來源，這是原本固定路由無法表達的。
+- 加入有限次暫時性 API 錯誤重試、LangGraph SQLite checkpoint，以及可跨 bot 重啟保留的 SQLite 對話記憶。
+- 建立公告草稿人工審核流程：AI 先產生草稿，伺服器管理員按核准後才發布；待審流程和核准結果會跨重啟恢復。
+- 加入可選 LangSmith tracing 與工具路由評估案例；離線測試以假模型驗證確定性流程，另提供需要實際 API 呼叫的評估工具。
 - 進行 agent 工具邊界設計：以「模型能否自行完成」「是否可逆」「判斷錯誤的代價」為準則決定哪些能力該暴露為工具，將不可逆的清除記憶保留為 slash command，避免機率性判斷造成資料永久遺失。
 - 將工具錯誤以結構化文字回傳給模型而非拋出例外，使 agent 在檢索失敗時能自行改用其他來源而不中斷對話；另以迴圈上限作為 API 成本護欄。
 - 實作以 NumPy cosine similarity 為核心的輕量 RAG pipeline，支援 TXT、PDF、JSON、JSONL、CSV 文件索引與查詢。
@@ -22,10 +25,13 @@ its own retrieval rather than the user picking a command.
 
 ## English resume version
 
-**Discord AI Agent | Python, Discord.py, OpenAI API, Tool Use, RAG, Docker, Google Cloud**
+**Discord AI Agent | Python, Discord.py, OpenAI API, LangGraph, Tool Use, RAG, Docker, Google Cloud**
 
 - Built a Discord AI assistant with slash commands, mentions, DMs, scoped conversation memory, local RAG, and web-grounded answers.
-- Implemented an agent loop (a `function_call`-driven cycle of model decision → tool execution → result feedback) that moved retrieval routing from the user to the model: it now decides whether a question needs the local knowledge base, live web search, both, or neither. A single question can span both sources, which the previous command-based routing could not express.
+- Implemented a LangGraph workflow with explicit `agent` and `tools` nodes plus conditional routing for model decision → tool execution → result feedback that moved retrieval routing from the user to the model: it now decides whether a question needs the local knowledge base, live web search, both, or neither. A single question can span both sources, which the previous command-based routing could not express.
+- Added bounded retries for transient OpenAI failures, LangGraph SQLite checkpoints, and SQLite-backed per-user conversation memory that survives process restarts.
+- Built a human-in-the-loop announcement flow: the agent drafts a message, a Discord server manager reviews it, and the bot publishes only after approval. Pending approvals restore after a restart.
+- Added optional LangSmith tracing and a documented route-selection evaluation set with deterministic offline coverage and an opt-in live-model runner.
 - Designed the tool boundary deliberately, using "can the model already do this", "is it reversible", and "what does a wrong call cost" as criteria — keeping irreversible memory deletion as a slash command so a probabilistic judgement cannot destroy user history.
 - Returned tool failures to the model as structured text rather than raising, so the agent recovers by trying another source instead of the conversation dying; capped loop iterations as an API cost guardrail.
 - Implemented a lightweight NumPy cosine-similarity RAG pipeline supporting TXT, PDF, JSON, JSONL, and CSV knowledge files.
@@ -43,6 +49,9 @@ This project is a production-style Discord AI assistant that combines conversati
 - Python 3.11
 - Discord.py
 - OpenAI Responses API
+- LangGraph
+- LangGraph SQLite Checkpoint
+- LangSmith (optional tracing)
 - OpenAI Embeddings
 - NumPy vector search
 - Docker and Docker Compose
@@ -55,8 +64,8 @@ This project is a production-style Discord AI assistant that combines conversati
 - **Agent vs. LLM application.** The first version had the user pick the retrieval path with
   a slash command, so the routing logic lived in the human. The distinguishing property of an
   agent is that the number of model calls and the stopping condition are decided by the model.
-  Concretely that meant a `while`/`for` loop driven by whether the response contains a
-  `function_call` item.
+  The current implementation expresses that loop with LangGraph agent and tools nodes,
+  conditional routing, and an iteration limit.
 - **What a question like "how does insurance work, and did the latest patch change it?"
   exposes.** Under command routing it is unanswerable: `/rag` has the mechanics but no patch
   notes, `/web` has the patch notes but no game context. The agent splits it, queries both,

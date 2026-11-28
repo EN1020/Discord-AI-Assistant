@@ -9,7 +9,10 @@ OpenAI-powered Discord **agent** with persistent per-user context, local RAG ove
 
 - Built a Discord AI assistant that supports slash commands, mentions, DMs, local document RAG, and web-grounded answers.
 - **Implemented an agent loop so the model routes its own retrieval** — it decides whether a question needs the local knowledge base, live web search, both, or neither, instead of the user picking a slash command.
-- Implemented scoped conversation memory per `(server, channel, user)` so follow-up questions preserve context without mixing users.
+- Implemented durable conversation memory per `(server, channel, user)` and LangGraph SQLite checkpoints so context and paused approvals survive bot restarts.
+- Added bounded retries for transient OpenAI connection, timeout, rate-limit, and server errors; permanent request/authentication errors fail immediately.
+- Added an administrator-approved announcement workflow: the AI drafts, Discord admins review, and the bot publishes only after approval.
+- Added opt-in LangSmith tracing and a route-selection evaluation dataset with an optional live-model runner.
 - Built a lightweight NumPy vector retrieval pipeline for TXT, PDF, JSON, JSONL, and CSV knowledge files.
 - Containerized the bot with Docker Compose and deployed it to a Google Cloud Free Tier VM for 24/7 operation.
 - Added CI, unit tests, Docker deployment scripts, and cloud deployment documentation.
@@ -20,7 +23,7 @@ Originally the user chose the retrieval strategy by picking a command: `/rag` se
 local documents, `/web` searched the internet. The routing decision lived with the human,
 and the program just followed a fixed path.
 
-`/ask` and mentions now run an agent loop instead. The model is given two tools and
+`/ask` and mentions now run a LangGraph agent loop instead. The model is given two tools and
 decides what to do with them:
 
 ```
@@ -31,25 +34,21 @@ decides what to do with them:
 ```
 
 A single question can now span both sources, which the old command-based routing could
-not express. The loop itself is small — the substance is in what surrounds it:
+not express. The agent now expresses that cycle as an explicit LangGraph state graph:
 
-```python
-for iteration in range(1, max_iterations + 1):
-    response = client.responses.create(input=input_items, tools=tools, tool_choice="auto")
-    calls = [item for item in response.output if item.type == "function_call"]
-
-    if not calls:
-        return ...                                    # 模型認為資訊夠了 → 結束
-
-    input_items.extend(to_plain_data(i) for i in response.output)
-    for call in calls:
-        output = await toolbox.execute(call.name, json.loads(call.arguments))
-        input_items.append({
-            "type": "function_call_output",
-            "call_id": call.call_id,                  # 配對用,可能有多個平行呼叫
-            "output": output,
-        })
+```text
+START → agent → tools → agent → ... → answer → END
+                    └─ iteration limit → END
 ```
+
+- `agent` calls the OpenAI Responses API and either stores the final answer or routes the requested calls to `tools`.
+- `tools` executes every requested client-side tool and appends its result with the matching `call_id`.
+- The graph returns to `agent` so the model can use the result to decide what happens next.
+- `AGENT_MAX_ITERATIONS` remains a cost guardrail; the graph routes to a clear limit response when reached.
+- SQLite conversation memory keeps recent turns across restarts, scoped by guild, channel, and user.
+- LangGraph SQLite checkpoints preserve in-flight state. Completed Q&A checkpoints are deleted after responding; `/announce` checkpoints remain while waiting for review and are deleted after the decision.
+- `AGENT_RETRY_ATTEMPTS` bounds retries for transient OpenAI failures; tool errors remain visible to the model as results so it can recover.
+- LangSmith tracing is opt-in. Traces can include prompts, retrieved document text, and tool inputs/outputs, so enable it only when that data handling is acceptable.
 
 **How many times the model is called, and when to stop, is decided by the model rather
 than hard-coded** — that property is what separates an agent from a normal LLM application.
@@ -80,6 +79,7 @@ can be compared side by side.
 - `/sources`: shows the most relevant local RAG sources for a query.
 - `/summarize`: summarizes your recent conversation with the bot.
 - `/forget`: clears your memory for the current channel.
+- `/announce`: generates an announcement draft in the current server channel; a server manager must approve it before publication.
 - `/reload_rag`: reloads an already-built RAG index without restarting the bot.
 - Mention or DM the bot to ask naturally.
 
@@ -91,8 +91,9 @@ can be compared side by side.
 ├── rag_index.py            # RAG index build entrypoint
 ├── rag_module.py           # Backward-compatible RAG import wrapper
 ├── discord_ai_bot/
-│   ├── agent.py            # Agent loop: model-driven tool routing
+│   ├── agent.py            # LangGraph workflow: model-driven tool routing
 │   ├── agent_tools.py      # Tool schemas and implementations
+│   ├── approvals.py        # Persisted human approval workflow and SQLite ledger
 │   ├── config.py           # Environment settings
 │   ├── indexing.py         # Document loading, chunking, embedding
 │   ├── memory.py           # Per-user conversation memory
@@ -102,6 +103,7 @@ can be compared side by side.
 ├── docs/                   # TXT, PDF, JSON, JSONL, CSV knowledge files
 ├── rag_store/              # Generated vectors and metadata
 ├── tests/                  # Offline unit tests
+├── evals/                  # Route-selection cases and optional live-model runner
 ├── deploy/                 # Google Cloud deployment scripts
 ├── portfolio/              # Resume and portfolio-ready project copy
 └── assets/                 # Demo media
@@ -140,11 +142,24 @@ DOCS_DIR=./docs
 SYSTEM_PROMPT=You are a helpful assistant.
 
 AGENT_MAX_ITERATIONS=8
+AGENT_RETRY_ATTEMPTS=3
+AGENT_STATE_DIR=./agent_state
+LANGSMITH_TRACING=false
 ```
 
 `AGENT_MAX_ITERATIONS` caps how many times the agent loop may call the model for a single
 question. It is a cost guardrail: without it, a model that keeps requesting tools would
 run up API charges indefinitely.
+
+`AGENT_RETRY_ATTEMPTS` controls retries for transient OpenAI failures only. `AGENT_STATE_DIR`
+stores the SQLite conversation memory, LangGraph checkpoints, and approval ledger; back up
+this directory to preserve memory and pending approvals. The SQLite checkpointer suits this
+single-bot deployment; use a shared production database if running multiple bot replicas.
+
+LangSmith tracing is disabled by default. To enable it, set `LANGSMITH_TRACING=true`,
+`LANGSMITH_API_KEY`, and optionally `LANGSMITH_PROJECT` or `LANGSMITH_ENDPOINT`. A trace can
+contain user prompts, retrieved documents, and tool input/output, so review your data handling
+requirements before enabling tracing.
 
 `WEB_SEARCH_MODE` applies to the legacy single-shot path (`/web`, `/summarize`):
 
@@ -153,6 +168,22 @@ run up API charges indefinitely.
 - `off`: disables web search except `/web`, which still forces it.
 
 The agent path (`/ask`, mentions, DMs) always offers both tools and lets the model choose.
+
+## Evaluation
+
+The deterministic test suite checks routing mechanics, retries, checkpoint persistence, and
+approval pause/resume without calling an LLM. `evals/agent_cases.jsonl` contains representative
+route-selection cases. To compare those cases against the configured live model (this makes
+OpenAI API calls and can incur charges), run:
+
+```powershell
+python -m evals.run_agent_eval
+```
+
+Use `--output evals/results.json` to save results locally; evaluation output is git-ignored.
+
+The live runner checks tool-route selection only. Answer faithfulness and citation quality still
+need human review against the retrieved sources.
 
 Optional web filters:
 
@@ -181,7 +212,7 @@ python bot.py
 
 ```powershell
 docker build -t discord-ai-assistant .
-docker run --env-file .env discord-ai-assistant
+docker run --env-file .env -v ./agent_state:/app/agent_state discord-ai-assistant
 ```
 
 `.dockerignore` excludes `.env`, virtual environments, caches, and generated RAG indexes from the build context.
