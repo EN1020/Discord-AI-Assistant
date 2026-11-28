@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="strokeWidth">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#334155"/>
+    </marker>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font: 700 38px "Microsoft JhengHei", "Noto Sans TC", Arial, sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 20px "Microsoft JhengHei", "Noto Sans TC", Arial, sans-serif; fill: #475569; }
+      .section { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 22; }
+      .cloud { fill: #eff6ff; stroke: #3b82f6; stroke-width: 3; rx: 24; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 14; }
+      .box-blue { fill: #dbeafe; stroke: #3b82f6; stroke-width: 2; rx: 14; }
+      .box-green { fill: #dcfce7; stroke: #22c55e; stroke-width: 2; rx: 14; }
+      .box-amber { fill: #fef3c7; stroke: #f59e0b; stroke-width: 2; rx: 14; }
+      .box-purple { fill: #ede9fe; stroke: #8b5cf6; stroke-width: 2; rx: 14; }
+      .box-gray { fill: #f1f5f9; stroke: #64748b; stroke-width: 2; rx: 14; }
+      .label { font: 700 24px "Microsoft JhengHei", "Noto Sans TC", Arial, sans-serif; fill: #111827; }
+      .small { font: 400 18px "Microsoft JhengHei", "Noto Sans TC", Arial, sans-serif; fill: #334155; }
+      .tiny { font: 400 16px "Microsoft JhengHei", "Noto Sans TC", Arial, sans-serif; fill: #64748b; }
+      .section-title { font: 700 22px "Microsoft JhengHei", "Noto Sans TC", Arial, sans-serif; fill: #1e293b; }
+      .arrow { stroke: #334155; stroke-width: 3; fill: none; marker-end: url(#arrow); }
+      .dash { stroke: #64748b; stroke-width: 2.5; fill: none; stroke-dasharray: 8 8; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1600" height="900"/>
+  <text class="title" x="70" y="70">Discord AI Assistant - 系統架構圖</text>
+  <text class="subtitle" x="70" y="105">面試講法：這不是單點 API demo，而是可部署、可擴充、可接既有系統的 AI 應用服務。</text>
+
+  <rect class="section" x="60" y="160" width="280" height="590"/>
+  <text class="section-title" x="105" y="205">使用者與入口</text>
+  <rect class="box-blue" x="95" y="260" width="210" height="90"/>
+  <text class="label" x="140" y="303">Discord</text>
+  <text class="small" x="125" y="330">Server / DM</text>
+  <rect class="box" x="95" y="430" width="210" height="100"/>
+  <text class="label" x="140" y="472">Commands</text>
+  <text class="small" x="124" y="502">/ask /web /rag</text>
+
+  <rect class="cloud" x="405" y="150" width="720" height="610"/>
+  <text class="section-title" x="455" y="195">Google Cloud VM</text>
+  <text class="tiny" x="455" y="222">Ubuntu + Docker Compose + restart: unless-stopped</text>
+
+  <rect class="box-purple" x="455" y="260" width="270" height="115"/>
+  <text class="label" x="520" y="306">Bot Container</text>
+  <text class="small" x="505" y="336">bot.py / discord.py</text>
+  <text class="tiny" x="502" y="360">事件處理、指令分流、回覆</text>
+
+  <rect class="box" x="805" y="245" width="260" height="90"/>
+  <text class="label" x="850" y="288">Config / Secrets</text>
+  <text class="small" x="845" y="316">.env / .env.example</text>
+
+  <rect class="box-green" x="455" y="430" width="270" height="120"/>
+  <text class="label" x="500" y="475">Core Modules</text>
+  <text class="small" x="490" y="506">memory / rag / indexing</text>
+  <text class="small" x="498" y="532">openai_service</text>
+
+  <rect class="box-amber" x="805" y="430" width="260" height="120"/>
+  <text class="label" x="860" y="475">RAG Store</text>
+  <text class="small" x="848" y="506">vectors.npy</text>
+  <text class="small" x="855" y="532">meta.json</text>
+
+  <rect class="box" x="455" y="620" width="270" height="90"/>
+  <text class="label" x="525" y="660">Indexer</text>
+  <text class="small" x="488" y="690">docs/ → embeddings</text>
+
+  <rect class="box" x="805" y="620" width="260" height="90"/>
+  <text class="label" x="850" y="660">Knowledge Files</text>
+  <text class="small" x="847" y="690">TXT / PDF / JSON / CSV</text>
+
+  <rect class="section" x="1190" y="160" width="340" height="590"/>
+  <text class="section-title" x="1250" y="205">外部服務與擴充</text>
+
+  <rect class="box-blue" x="1235" y="255" width="250" height="95"/>
+  <text class="label" x="1290" y="298">OpenAI API</text>
+  <text class="small" x="1272" y="326">Responses / Embeddings</text>
+
+  <rect class="box-blue" x="1235" y="405" width="250" height="95"/>
+  <text class="label" x="1305" y="448">Web Search</text>
+  <text class="small" x="1277" y="476">最新資料與來源</text>
+
+  <rect class="box-gray" x="1235" y="585" width="250" height="115"/>
+  <text class="label" x="1270" y="628">可擴充方向</text>
+  <text class="small" x="1262" y="658">FastAPI Service</text>
+  <text class="small" x="1260" y="684">.NET / MS SQL 串接</text>
+
+  <path class="arrow" d="M305 305 H455"/>
+  <path class="arrow" d="M305 480 H455"/>
+  <path class="arrow" d="M725 318 H805"/>
+  <path class="arrow" d="M590 375 V430"/>
+  <path class="arrow" d="M725 490 H805"/>
+  <path class="arrow" d="M590 550 V620"/>
+  <path class="arrow" d="M805 665 H725"/>
+  <path class="arrow" d="M1065 475 H1235 V303"/>
+  <path class="arrow" d="M1065 490 H1148 V452 H1235"/>
+  <path class="dash" d="M1065 490 H1160 V642 H1235"/>
+
+  <text class="tiny" x="430" y="810">重點講法：Discord 只是入口，核心是 Python AI service；未來可包成 FastAPI，提供 .NET 系統呼叫。</text>
+</svg>
