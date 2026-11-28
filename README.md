@@ -66,8 +66,8 @@ pip install -r requirements.txt
 DISCORD_TOKEN=YOUR_DISCORD_TOKEN
 OPENAI_API_KEY=YOUR_OPENAI_KEY
 
-OPENAI_CHAT_MODEL=gpt-4o-mini
-OPENAI_WEB_MODEL=gpt-4o-mini
+OPENAI_CHAT_MODEL=gpt-6.2-sol
+OPENAI_WEB_MODEL=gpt-6.2-sol
 OPENAI_EMBED_MODEL=text-embedding-3-small
 
 WEB_SEARCH_MODE=auto
@@ -79,6 +79,8 @@ RAG_INDEX_DIR=./rag_store
 DOCS_DIR=./docs
 SYSTEM_PROMPT=You are a helpful assistant.
 ```
+
+The examples use GPT-6.2 Sol, which supports the Responses API tools used by this project. Model availability depends on your OpenAI API account. GPT-6.2 Sol costs more per token than GPT-4o mini, so check current pricing before running the bot.
 
 `WEB_SEARCH_MODE` can be:
 
