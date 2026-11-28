@@ -54,7 +54,7 @@ if ! grep -q '^OPENAI_API_KEY=.\+' .env || grep -q '^OPENAI_API_KEY=YOUR_OPENAI_
   exit 2
 fi
 
-mkdir -p docs rag_store
+mkdir -p docs rag_store agent_state
 
 echo "Building RAG index inside Docker..."
 docker compose --profile tools build indexer

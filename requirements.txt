@@ -4,3 +4,8 @@ openai>=2.6.1,<3
 python-dotenv>=1.0.1
 pypdf>=4.0.0
 numpy>=1.26
+# Windows 沒有內建時區資料庫,少了這個 ZoneInfo("Asia/Taipei") 會失敗,
+# 日期會退回 UTC。Linux 容器不需要,但列著可確保跨平台行為一致。
+tzdata>=2024.1
+langgraph>=1.0,<2
+langgraph-checkpoint-sqlite>=3.0,<4

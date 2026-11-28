@@ -8,9 +8,11 @@ services:
     environment:
       DOCS_DIR: /app/docs
       RAG_INDEX_DIR: /app/rag_store
+      AGENT_STATE_DIR: /app/agent_state
     volumes:
       - ./docs:/app/docs:ro
       - ./rag_store:/app/rag_store
+      - ./agent_state:/app/agent_state
     command: ["python", "bot.py"]
 
   indexer:
@@ -21,7 +23,9 @@ services:
     environment:
       DOCS_DIR: /app/docs
       RAG_INDEX_DIR: /app/rag_store
+      AGENT_STATE_DIR: /app/agent_state
     volumes:
       - ./docs:/app/docs:ro
       - ./rag_store:/app/rag_store
+      - ./agent_state:/app/agent_state
     command: ["python", "rag_index.py"]

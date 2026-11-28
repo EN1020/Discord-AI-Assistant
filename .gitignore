@@ -18,6 +18,8 @@ env/
 
 # generated RAG index
 rag_store/
+agent_state/
+evals/results.json
 
 # logs
 *.log

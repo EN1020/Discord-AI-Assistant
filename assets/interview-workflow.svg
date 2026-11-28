@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto" markerUnits="strokeWidth">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#334155"/>
+    </marker>
+    <style>
+      .bg { fill: #f8fafc; }
+      .title { font: 700 38px "Microsoft JhengHei", "Noto Sans TC", Arial, sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 20px "Microsoft JhengHei", "Noto Sans TC", Arial, sans-serif; fill: #475569; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; rx: 16; }
+      .box-blue { fill: #eff6ff; stroke: #60a5fa; stroke-width: 2; rx: 16; }
+      .box-green { fill: #ecfdf5; stroke: #34d399; stroke-width: 2; rx: 16; }
+      .box-amber { fill: #fffbeb; stroke: #f59e0b; stroke-width: 2; rx: 16; }
+      .box-purple { fill: #f5f3ff; stroke: #8b5cf6; stroke-width: 2; rx: 16; }
+      .label { font: 700 24px "Microsoft JhengHei", "Noto Sans TC", Arial, sans-serif; fill: #111827; }
+      .small { font: 400 18px "Microsoft JhengHei", "Noto Sans TC", Arial, sans-serif; fill: #334155; }
+      .tiny { font: 400 16px "Microsoft JhengHei", "Noto Sans TC", Arial, sans-serif; fill: #64748b; }
+      .arrow { stroke: #334155; stroke-width: 3; fill: none; marker-end: url(#arrow); }
+      .dash { stroke: #64748b; stroke-width: 2.5; fill: none; stroke-dasharray: 8 8; marker-end: url(#arrow); }
+      .lane { fill: #e2e8f0; opacity: .45; rx: 24; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1600" height="900"/>
+  <text class="title" x="70" y="70">Discord AI Assistant - 問答流程圖</text>
+  <text class="subtitle" x="70" y="105">面試講法：使用者問題進來後，先判斷入口，再依需求走一般 LLM、Web Search 或 RAG 知識庫。</text>
+
+  <rect class="lane" x="50" y="145" width="1500" height="690"/>
+
+  <rect class="box-blue" x="80" y="210" width="230" height="110"/>
+  <text class="label" x="128" y="255">使用者提問</text>
+  <text class="small" x="112" y="288">Slash / Mention / DM</text>
+
+  <rect class="box" x="380" y="210" width="250" height="110"/>
+  <text class="label" x="430" y="255">Discord Bot</text>
+  <text class="small" x="423" y="288">discord.py / bot.py</text>
+
+  <rect class="box-purple" x="700" y="190" width="270" height="150"/>
+  <text class="label" x="748" y="238">對話記憶</text>
+  <text class="small" x="735" y="273">ConversationMemory</text>
+  <text class="tiny" x="724" y="305">依 server / channel / user 隔離</text>
+
+  <rect class="box" x="1040" y="210" width="250" height="110"/>
+  <text class="label" x="1094" y="255">指令分流</text>
+  <text class="small" x="1076" y="288">/ask /web /rag</text>
+
+  <rect class="box-blue" x="170" y="470" width="280" height="135"/>
+  <text class="label" x="230" y="520">/ask</text>
+  <text class="small" x="205" y="554">一般對話 + 可自動搜尋</text>
+  <text class="tiny" x="205" y="584">適合一般問題與追問</text>
+
+  <rect class="box-amber" x="660" y="470" width="280" height="135"/>
+  <text class="label" x="720" y="520">/web</text>
+  <text class="small" x="705" y="554">強制使用 Web Search</text>
+  <text class="tiny" x="700" y="584">適合最新資訊 / 時效問題</text>
+
+  <rect class="box-green" x="1150" y="470" width="280" height="135"/>
+  <text class="label" x="1215" y="520">/rag</text>
+  <text class="small" x="1180" y="554">本地文件知識庫問答</text>
+  <text class="tiny" x="1187" y="584">適合 FAQ / 內部資料</text>
+
+  <rect class="box" x="170" y="690" width="280" height="95"/>
+  <text class="label" x="206" y="733">OpenAI Responses</text>
+  <text class="small" x="228" y="763">產生自然語言回答</text>
+
+  <rect class="box" x="660" y="690" width="280" height="95"/>
+  <text class="label" x="730" y="733">來源整理</text>
+  <text class="small" x="695" y="763">Web 來源 / 回答可信度</text>
+
+  <rect class="box" x="1150" y="690" width="280" height="95"/>
+  <text class="label" x="1210" y="733">RAG 檢索</text>
+  <text class="small" x="1180" y="763">Embedding + Top-K 片段</text>
+
+  <path class="arrow" d="M310 265 H380"/>
+  <path class="arrow" d="M630 265 H700"/>
+  <path class="arrow" d="M970 265 H1040"/>
+  <path class="arrow" d="M1165 320 V390 H310 V470"/>
+  <path class="arrow" d="M1165 320 V390 H800 V470"/>
+  <path class="arrow" d="M1165 320 V390 H1290 V470"/>
+  <path class="arrow" d="M310 605 V690"/>
+  <path class="arrow" d="M800 605 V690"/>
+  <path class="arrow" d="M1290 605 V690"/>
+
+  <path class="dash" d="M450 735 H560 V815 H800 V785"/>
+  <path class="dash" d="M940 735 H1040 V815 H800 V785"/>
+  <path class="dash" d="M1150 735 H1040 V815 H800 V785"/>
+
+  <rect class="box-blue" x="645" y="805" width="310" height="60"/>
+  <text class="label" x="705" y="843">回覆到 Discord</text>
+</svg>

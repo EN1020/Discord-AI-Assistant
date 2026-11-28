@@ -1,5 +1,9 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
+# agent 的方法是 async 的,讓 pytest-asyncio 自動處理 async 測試,
+# 不用每個測試都手寫 @pytest.mark.asyncio 以外的樣板
+asyncio_mode = "auto"
 
 [tool.ruff]
 line-length = 100

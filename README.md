@@ -1,14 +1,12 @@
 # Discord AI Assistant
 
-An OpenAI-powered Discord assistant that can answer directly, search local knowledge files, search the web, or combine both sources. The latest LangGraph agent implementation is on the feature/agent-loop branch.
+An OpenAI-powered Discord assistant that can answer directly, search local knowledge files, search the web, or combine both sources. The LangGraph agent in this branch chooses which sources a question needs.
 
-> **Branch status:** This is the default branch’s earlier baseline. The LangGraph agent features described here are implemented on feature/agent-loop, which has not been merged yet.
->
 > **Runtime status:** The Google Cloud VM is currently paused. The bot is being tested locally; it is not currently running 24/7.
 
 ## 中文摘要
 
-這是一個以 Python 開發的 Discord AI 助理。它會依問題選擇直接回答、查詢本地文件、搜尋網路或結合不同來源。它以 SQLite 保存分開管理的近期對話，公告則必須經管理員核准才會發布。最新版 Agent 實作位於 feature/agent-loop 分支；Google Cloud VM 目前暫停，現階段以本機測試。
+這是一個以 Python 開發的 Discord AI 助理。它會依問題選擇直接回答、查詢本地文件、搜尋網路或結合不同來源。它以 SQLite 保存分開管理的近期對話，公告則必須經管理員核准才會發布。Google Cloud VM 目前暫停，現階段以本機測試。
 
 ## What it does
 
@@ -31,7 +29,8 @@ Example: “How does the insurance system work, and did the latest update change
 
 The workflow repeats only when the model requests another tool, and stops when it has an answer or reaches the configured iteration limit.
 
-![Architecture](assets/architecture.png)
+![Agent architecture](assets/interview-architecture.svg)
+![Agent workflow](assets/interview-workflow.svg)
 
 ## Design and reliability
 

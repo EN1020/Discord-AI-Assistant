@@ -4,12 +4,17 @@ import asyncio
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from openai import OpenAI, OpenAIError
 
 from .config import Settings
-from .openai_utils import Source, collect_sources, extract_output_text
+from .openai_utils import (
+    Source,
+    build_web_search_tool,
+    collect_sources,
+    extract_output_text,
+    resolve_timezone,
+)
 
 
 class OpenAIServiceError(RuntimeError):
@@ -105,39 +110,8 @@ class OpenAIResponder:
         )
 
     def _current_date_text(self) -> str:
-        timezone_name = self.settings.user_location_timezone or "UTC"
-        try:
-            tz = ZoneInfo(timezone_name)
-        except ZoneInfoNotFoundError:
-            tz = ZoneInfo("UTC")
+        tz = resolve_timezone(self.settings.user_location_timezone)
         return datetime.now(tz).strftime("%Y-%m-%d")
 
     def _web_search_tool(self) -> dict[str, Any]:
-        tool: dict[str, Any] = {
-            "type": "web_search",
-            "external_web_access": self.settings.web_search_live,
-        }
-        filters: dict[str, Any] = {}
-        if self.settings.web_search_allowed_domains:
-            filters["allowed_domains"] = list(self.settings.web_search_allowed_domains)
-        if self.settings.web_search_blocked_domains:
-            filters["blocked_domains"] = list(self.settings.web_search_blocked_domains)
-        if filters:
-            tool["filters"] = filters
-
-        location = self._user_location()
-        if location:
-            tool["user_location"] = location
-        return tool
-
-    def _user_location(self) -> dict[str, str] | None:
-        fields = {
-            "country": self.settings.user_location_country,
-            "city": self.settings.user_location_city,
-            "region": self.settings.user_location_region,
-            "timezone": self.settings.user_location_timezone,
-        }
-        location = {key: value for key, value in fields.items() if value}
-        if not location:
-            return None
-        return {"type": "approximate", **location}
+        return build_web_search_tool(self.settings)

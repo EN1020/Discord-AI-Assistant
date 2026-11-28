@@ -77,6 +77,10 @@ class Settings:
     rag_chunk_overlap: int
     embed_batch_size: int
     auto_build_rag_on_start: bool
+    # agent loop 單次提問最多跑幾圈。成本護欄:模型鬼打牆時不會無限燒錢。
+    agent_max_iterations: int
+    agent_retry_attempts: int
+    agent_state_dir: Path
 
     @property
     def vectors_path(self) -> Path:
@@ -135,4 +139,7 @@ def load_settings() -> Settings:
         rag_chunk_overlap=_env_int("RAG_CHUNK_OVERLAP", 180),
         embed_batch_size=_env_int("EMBED_BATCH_SIZE", 64),
         auto_build_rag_on_start=_env_bool("AUTO_BUILD_RAG_ON_START", False),
+        agent_max_iterations=_env_int("AGENT_MAX_ITERATIONS", 8),
+        agent_retry_attempts=max(1, _env_int("AGENT_RETRY_ATTEMPTS", 3)),
+        agent_state_dir=Path(os.getenv("AGENT_STATE_DIR", "./agent_state")),
     )

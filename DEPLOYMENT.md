@@ -98,6 +98,26 @@ docker compose up -d --build bot
 docker compose logs -f bot
 ```
 
+The bot stores conversation memory, active workflow checkpoints, and pending announcement approvals
+under `agent_state/`, mounted as a persistent Docker volume. Completed Q&A checkpoints are deleted
+after the response, and completed approval records retain status but clear draft text. The Google deployment script creates
+this directory automatically. Back it up with the bot stopped before moving or rebuilding the VM:
+
+```bash
+docker compose stop bot
+tar -czf agent_state-backup.tar.gz agent_state
+docker compose start bot
+```
+
+The SQLite checkpointer is intended for this single-bot deployment. Multiple bot replicas need a
+shared production checkpointer and shared approval storage. The `/announce` command needs Manage
+Server for the requester; bot permissions must include View Channel, Send Messages, and Read
+Message History so it can restore persistent approval buttons.
+
+LangSmith tracing is optional and disabled by default. If enabled, it can send prompts, retrieved
+documents, and tool inputs/outputs to LangSmith; set `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, and
+optionally `LANGSMITH_PROJECT` in `.env` after reviewing the data-handling implications.
+
 After this, your local computer can shut down and the Discord bot will keep running as long as the always-on host remains online.
 
 ## Updating the bot on the host
